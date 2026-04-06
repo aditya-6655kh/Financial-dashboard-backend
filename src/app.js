@@ -16,13 +16,13 @@ app.use("/api/records", recordsRoutes);
 app.use("/api/analytics", analyticsRoutes);
 
 app.get("/api/hello", (req, res) => {
-  res.json({ message: "Hello, World!" });
+  res.json({ message: "Hello and Welcome!" });
 });
 
 // Global Error Handler
 app.use((err, req, res, next) => {
-    console.error(err.stack);
-    res.status(500).json({ error: true, message: 'Internal Server Error' });
+  console.error(err.stack);
+  res.status(500).json({ error: true, message: "Internal Server Error" });
 });
 
 module.exports = app;
