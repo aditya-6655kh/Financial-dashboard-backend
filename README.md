@@ -138,6 +138,10 @@ Token expiry: `24h`
 - `ANALYST`: Can read records and analytics summary
 - `ADMIN`: Full records management + analytics summary
 
+New accounts are always created as `VIEWER`. Clients cannot choose their own role at registration.
+
+There is currently no API endpoint for changing roles. To promote a user (including the first admin), run `npx prisma studio` and edit the user's `role`. The user must log in again afterwards, because the role is stored in the JWT.
+
 ## API Base URL
 
 Local default:
@@ -160,16 +164,17 @@ Request body:
 
 ```json
 {
-  "email": "admin@example.com",
-  "password": "StrongPassword123",
-  "role": "ADMIN"
+  "email": "user@example.com",
+  "password": "StrongPassword123"
 }
 ```
 
-Notes:
+Validation rules:
 
-- `role` must be one of `VIEWER`, `ANALYST`, `ADMIN`
-- If role is invalid, it falls back to `VIEWER`
+- `email`: valid email address
+- `password`: at least 8 characters
+
+Any `role` sent in the request is ignored. New users always start as `VIEWER`.
 
 Success response: `201`
 
@@ -180,8 +185,8 @@ Success response: `201`
   "token": "<jwt>",
   "user": {
     "id": 1,
-    "email": "admin@example.com",
-    "role": "ADMIN"
+    "email": "user@example.com",
+    "role": "VIEWER"
   }
 }
 ```
@@ -196,7 +201,7 @@ Request body:
 
 ```json
 {
-  "email": "admin@example.com",
+  "email": "user@example.com",
   "password": "StrongPassword123"
 }
 ```
@@ -210,8 +215,8 @@ Success response: `200`
   "token": "<jwt>",
   "user": {
     "id": 1,
-    "email": "admin@example.com",
-    "role": "ADMIN"
+    "email": "user@example.com",
+    "role": "VIEWER"
   }
 }
 ```

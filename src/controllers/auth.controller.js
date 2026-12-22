@@ -2,15 +2,9 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const prisma = require("../db/prisma");
 
-const register = async (req, res) => {
+const register = async (req, res, next) => {
   try {
-    const { email, password, role } = req.body;
-
-    if (!role || !email || !password) {
-      return res
-        .status(400)
-        .json({ error: true, message: "All fields are required" });
-    }
+    const { email, password } = req.body;
 
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
@@ -19,14 +13,9 @@ const register = async (req, res) => {
         .json({ error: true, message: "Email already in use" });
     }
 
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
+    const passwordHash = await bcrypt.hash(password, 10);
     const user = await prisma.user.create({
-      data: {
-        email,
-        passwordHash: hashedPassword,
-        role: ["VIEWER", "ANALYST", "ADMIN"].includes(role) ? role : "VIEWER",
-      },
+      data: { email, passwordHash, role: "VIEWER" },
     });
 
     const token = jwt.sign(
@@ -41,13 +30,12 @@ const register = async (req, res) => {
       token,
       user: { id: user.id, email: user.email, role: user.role },
     });
-
   } catch (error) {
     next(error);
   }
 };
 
-const login = async (req, res) => {
+const login = async (req, res, next) => {
     try {
         const {email, password} = req.body;
         

@@ -32,4 +32,20 @@ const recordSchema = z.object({
 
 const updateRecordSchema = recordSchema.partial();
 
-module.exports = { validate, recordSchema, updateRecordSchema };
+const registerSchema = z.object({
+  email: z.string().email("Invalid email"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+
+const loginSchema = z.object({
+  email: z.string().email("Invalid email"),
+  password: z.string().min(1, "Password is required"),
+});
+
+module.exports = {
+  validate,
+  recordSchema,
+  updateRecordSchema,
+  registerSchema,
+  loginSchema,
+};
