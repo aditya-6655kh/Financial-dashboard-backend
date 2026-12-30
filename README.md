@@ -43,8 +43,6 @@ src/
 prisma/
   schema.prisma
   migrations/
-generated/
-  prisma/                   # Prisma generated client output
 ```
 
 ## Prerequisites
@@ -61,23 +59,15 @@ generated/
 npm install
 ```
 
-2. Create environment file:
+2. Create a `.env` file in the project root and set the variables listed in [Environment Variables](#environment-variables).
 
-```bash
-cp .env.example .env
-```
-
-If you do not have `.env.example`, create `.env` manually.
-
-3. Set environment variables (see section below).
-
-4. Apply migrations:
+3. Apply migrations:
 
 ```bash
 npx prisma migrate dev
 ```
 
-5. (Optional) Regenerate Prisma client if needed:
+4. (Optional) Regenerate Prisma client if needed:
 
 ```bash
 npx prisma generate
@@ -108,6 +98,7 @@ npm run dev
 Production:
 
 ```bash
+npx prisma migrate deploy
 npm start
 ```
 
@@ -132,6 +123,15 @@ Token payload includes:
 
 Token expiry: `24h`
 
+### Account status
+
+Only accounts with status `ACTIVE` that are not soft-deleted (`deletedAt` is empty) can use the API. The account is checked at login and again on every protected request, so deactivating a user also stops their existing tokens immediately.
+
+- Login with the correct password on an inactive account: `403`
+- Protected request with a token for an inactive or missing account: `401`
+
+There is currently no API endpoint for deactivating users. Use `npx prisma studio` to set `status` to `INACTIVE`.
+
 ### Roles
 
 - `VIEWER`: Can access analytics summary
@@ -140,7 +140,7 @@ Token expiry: `24h`
 
 New accounts are always created as `VIEWER`. Clients cannot choose their own role at registration.
 
-There is currently no API endpoint for changing roles. To promote a user (including the first admin), run `npx prisma studio` and edit the user's `role`. The user must log in again afterwards, because the role is stored in the JWT.
+There is currently no API endpoint for changing roles. To promote a user (including the first admin), run `npx prisma studio` and edit the user's `role`. The user must log in again afterwards, because the role is stored in the JWT. This also applies to demotions: the old role keeps working until the token expires.
 
 ## API Base URL
 
@@ -227,6 +227,8 @@ Success response: `200`
 
 All `/records` routes require a valid bearer token.
 
+Routes with an `:id` return `400` if the id is not a positive integer, and `404` if the record does not exist or was deleted.
+
 #### Create Record (ADMIN)
 
 - Method: `POST`
@@ -281,9 +283,11 @@ Success response: `201`
 Query params:
 
 - `page` (default `1`)
-- `limit` (default `10`)
+- `limit` (default `10`, maximum `100`; larger values are reduced to `100`)
 - `type` (`INCOME` or `EXPENSE`)
 - `category` (string)
+
+A negative `page` or `limit` returns `400`. `meta.limit` in the response shows the limit actually used.
 
 Example:
 
@@ -311,8 +315,8 @@ Success response: `200`
       "date": "2026-04-03T00:00:00.000Z",
       "notes": "Groceries",
       "createdBy": {
-        "email": "analyst@example.com",
-        "role": "ANALYST"
+        "email": "admin@example.com",
+        "role": "ADMIN"
       }
     }
   ]
@@ -338,8 +342,8 @@ Success response: `200`
     "date": "2026-04-03T00:00:00.000Z",
     "notes": "Groceries",
     "createdBy": {
-      "email": "analyst@example.com",
-      "role": "ANALYST"
+      "email": "admin@example.com",
+      "role": "ADMIN"
     }
   }
 }
@@ -351,7 +355,7 @@ Success response: `200`
 - Path: `/records/:id`
 - Roles: `ADMIN`
 
-Body supports partial update of record fields.
+Body supports partial update of record fields. At least one valid field is required, otherwise the request returns `400`.
 
 Request body example:
 
@@ -394,7 +398,7 @@ Response: `200`
 }
 ```
 
-Implementation note: this endpoint performs soft-delete behavior by setting `deletedAt`.
+This is a soft delete: the record stays in the database with `deletedAt` set, and no longer appears in record or analytics responses.
 
 ---
 
@@ -441,6 +445,14 @@ Success response: `200`
 
 ## Error Format
 
+| Status | Meaning |
+| --- | --- |
+| `400` | Invalid input, malformed JSON, wrong email or password, or email already in use |
+| `401` | Missing or invalid token, or the account is not active |
+| `403` | Role not allowed, or login to an inactive account |
+| `404` | Record not found |
+| `500` | Unexpected server error |
+
 Typical error response:
 
 ```json
@@ -475,9 +487,9 @@ npx prisma studio
 
 ## Known Implementation Notes
 
-- Current migration history includes soft-delete addition for `FinancialRecord.deletedAt`.
-- Records controller logic expects `FinancialRecord.deletedAt` for filtering/soft-delete checks.
-- Keep Prisma schema and migrations aligned before deploying to production.
+- Records and analytics queries filter on `FinancialRecord.deletedAt`, so all migrations must be applied before starting the server.
+- There are no automated tests yet.
+- CORS accepts requests from any origin, and login has no rate limiting. Address both before deploying to production.
 
 ## License
 

@@ -1,5 +1,7 @@
 const prisma = require("../db/prisma");
 
+const MAX_PAGE_LIMIT = 100;
+
 const createRecord = async (req, res, next) => {
   try {
     const { amount, type, category, date, notes } = req.body;
@@ -32,8 +34,15 @@ const createRecord = async (req, res, next) => {
 const getRecords = async (req, res, next) => {
   try {
     const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
+    const limit = Math.min(parseInt(req.query.limit) || 10, MAX_PAGE_LIMIT);
     const skip = (page - 1) * limit;
+
+    if (page < 1 || limit < 1 || !Number.isSafeInteger(skip)) {
+      return res.status(400).json({
+        error: true,
+        message: "page and limit must be valid positive numbers",
+      });
+    }
 
     const { type, category } = req.query;
 

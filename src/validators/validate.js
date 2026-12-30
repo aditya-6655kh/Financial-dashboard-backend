@@ -18,6 +18,16 @@ const validate = (schema) => (req, res, next) => {
   next();
 };
 
+const MAX_ID = 2147483647; // Postgres INTEGER
+
+const validateId = (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!/^\d+$/.test(req.params.id) || id < 1 || id > MAX_ID) {
+    return res.status(400).json({ error: true, message: "Invalid record id" });
+  }
+  next();
+};
+
 const recordSchema = z.object({
   amount: z.coerce.number().positive("Amount must be greater than 0"),
   type: z.enum(["INCOME", "EXPENSE"], {
@@ -30,7 +40,11 @@ const recordSchema = z.object({
   notes: z.string().optional(),
 });
 
-const updateRecordSchema = recordSchema.partial();
+const updateRecordSchema = recordSchema
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Provide at least one field to update",
+  });
 
 const registerSchema = z.object({
   email: z.string().email("Invalid email"),
@@ -44,6 +58,7 @@ const loginSchema = z.object({
 
 module.exports = {
   validate,
+  validateId,
   recordSchema,
   updateRecordSchema,
   registerSchema,

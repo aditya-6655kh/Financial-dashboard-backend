@@ -21,6 +21,13 @@ app.get("/api/hello", (req, res) => {
 
 // Global Error Handler
 app.use((err, req, res, next) => {
+  // Client errors raised by Express itself, e.g. malformed JSON
+  if (err.status >= 400 && err.status < 500) {
+    const message =
+      err.type === "entity.parse.failed" ? "Invalid JSON body" : err.message;
+    return res.status(err.status).json({ error: true, message });
+  }
+
   console.error(err.stack);
   res.status(500).json({ error: true, message: "Internal Server Error" });
 });

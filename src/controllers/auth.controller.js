@@ -53,6 +53,10 @@ const login = async (req, res, next) => {
             return res.status(400).json({error: true, message: "Invalid email or password"});
         }
         
+        if (user.status !== "ACTIVE" || user.deletedAt !== null) {
+            return res.status(403).json({error: true, message: "Account is not active"});
+        }
+
         const token = jwt.sign(
             {id: user.id, role: user.role},
             process.env.JWT_SECRET,

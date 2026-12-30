@@ -32,6 +32,7 @@ const getDashboardSummary = async (req, res, next) => {
     }));
 
     const recentActivity = await prisma.financialRecord.findMany({
+      where: { deletedAt: null },
       take: 5,
       orderBy: { date: "desc" },
       select: {
