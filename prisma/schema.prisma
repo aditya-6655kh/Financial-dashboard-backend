@@ -33,4 +33,5 @@ model FinancialRecord {
   createdById Int
   createdBy   User     @relation(fields: [createdById], references: [id])
   createdAt   DateTime @default(now())
+  deletedAt DateTime?
 }
